@@ -1,0 +1,8 @@
+# compiled binary
+/OHandshake
+
+# build output
+dist/
+build/
+*.test
+*.out
