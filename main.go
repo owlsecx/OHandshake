@@ -25,7 +25,7 @@ const TAGLINE = "WPA/WPA2 Handshake Analyzer"
 
 const SUBLINE = "pcap/pcapng · 4-way M1–M4 · PMKID · MIC · hashcat -m 22000 · TXT/MD/JSON/CSV/SARIF"
 
-const VERSION = "1.0"
+const VERSION = "2.0.0"
 
 const AUTHOR = "khaled.s.haddad"
 
@@ -102,6 +102,9 @@ func printUsage() {
 	fmt.Println("      --input FILE      Input capture/log file (alias: --pcap)")
 	fmt.Println("      --format FMT      Output format: txt|md|json|csv|sarif (default txt)")
 	fmt.Println("      --output FILE     Write report to FILE instead of stdout")
+	fmt.Println("      --batch DIR       Analyze every capture in a directory (aggregate table)")
+	fmt.Println("      --fail-on SEV     CI gate: exit 2 if any finding >= critical|high|medium|low")
+	fmt.Println("      --export-22000 F  Write hashcat -m 22000 lines for --input to file F")
 	fmt.Println("      --no-color        Disable ANSI colors")
 	if hookUsageExtra != nil {
 		fmt.Println()
@@ -136,6 +139,9 @@ func main() {
 	fs.StringVar(&flagFormat, "format", "txt", "txt|md|json|csv|sarif")
 	fs.StringVar(&flagOutput, "output", "", "write report to file")
 	fs.BoolVar(&flagNoColor, "no-color", false, "disable colors")
+	fs.StringVar(&flagBatch, "batch", "", "analyze every capture in a directory")
+	fs.StringVar(&flagFailOn, "fail-on", "", "CI gate: exit 2 if any finding >= critical|high|medium|low")
+	fs.StringVar(&flag22000, "export-22000", "", "write hashcat -m 22000 lines for --input to FILE")
 	if hookRegisterFlags != nil {
 		hookRegisterFlags(fs)
 	}
@@ -152,6 +158,25 @@ func main() {
 		noColor = true
 	}
 	flagFormat = chooseFormat(flagFormat)
+	if failRank(flagFailOn) < 0 {
+		errMsg("--fail-on must be one of: critical|high|medium|low|none")
+		os.Exit(2)
+	}
+	if flag22000 != "" {
+		switch {
+		case flagInput != "":
+			if _, err := hookAnalyze(flagInput); err != nil {
+				errMsg(err.Error())
+				os.Exit(1)
+			}
+		case demo:
+			hookDemo()
+		default:
+			errMsg("--export-22000 requires --input FILE (or --demo)")
+			os.Exit(2)
+		}
+		os.Exit(exportHashcatToFile(flag22000))
+	}
 
 	switch {
 	case self:
@@ -175,6 +200,8 @@ func main() {
 		}
 		writeOrShow(rep, flagFormat, flagOutput)
 		return
+	case flagBatch != "":
+		os.Exit(runBatch(flagBatch, flagFormat, flagOutput, flagFailOn))
 	case flagInput != "":
 		rep, err := hookAnalyze(flagInput)
 		if err != nil {
@@ -185,6 +212,10 @@ func main() {
 		rep.sortFindings()
 		lastReport = rep
 		writeOrShow(rep, flagFormat, flagOutput)
+		if code := gateExit(rep, flagFailOn); code != 0 {
+			warnMsg("--fail-on " + flagFailOn + ": threshold met — exiting non-zero for CI.")
+			os.Exit(code)
+		}
 		return
 	}
 

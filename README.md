@@ -9,11 +9,11 @@
   <img src="https://img.shields.io/badge/License-GPL--3.0--only-0a0a0a?style=flat-square&labelColor=b30000" alt="License GPL-3.0-only"/>
   <img src="https://img.shields.io/badge/Go-1.22%2B-0a0a0a?style=flat-square&labelColor=b30000" alt="Go 1.22+"/>
   <img src="https://img.shields.io/badge/OwlSec-Toolkit-0a0a0a?style=flat-square&labelColor=b30000" alt="OwlSec Toolkit"/>
-  <img src="https://img.shields.io/badge/Version-1.0-0a0a0a?style=flat-square&labelColor=b30000" alt="Version 1.0"/>
+  <img src="https://img.shields.io/badge/Version-2.0.0-0a0a0a?style=flat-square&labelColor=b30000" alt="Version 2.0.0"/>
 </p>
 
 <p align="center">
-  <a href="https://github.com/owlsecx/OHandshake/releases/tag/v1.0"><b>⬇️ Download v1.0</b></a> ·
+  <a href="https://github.com/owlsecx/OHandshake/releases/tag/v2.0.0"><b>⬇️ Download v2.0.0</b></a> ·
   <a href="https://owlsec.org"><b>owlsec.org</b></a>
 </p>
 
@@ -44,9 +44,15 @@ A pcap full of EAPOL frames is useless until you know which handshakes are compl
 
 - **4-way handshake reconstruction** with completeness scoring
 - **PMKID** detection and extraction
-- **hashcat -m 22000** export for crackable handshakes
+- **hashcat -m 22000** export for crackable handshakes, straight from the command
+  line with `--export-22000 FILE` (writes the `WPA*02*` EAPOL lines for every usable
+  4-way handshake, for an offline PSK audit against your own wordlist)
 - Offline pcap / pcapng analysis — no live capture required
 - Graded findings report as txt / md / json / csv / SARIF
+- **Batch mode** — `--batch DIR` analyses every capture in a folder into one
+  aggregate posture table, with optional per-file reports via `--output DIR`
+- **CI severity gate** — `--fail-on critical|high|medium|low` exits non-zero when any
+  finding reaches that severity
 - Interactive menu, synthetic demo and self-test
 - Standard library only — one static binary
 
@@ -62,7 +68,7 @@ A pcap full of EAPOL frames is useless until you know which handshakes are compl
 ## 📥 Install / Download
 
 **Prebuilt Linux x86-64 binary** — download `OHandshake` from the
-[v1.0 release](https://github.com/owlsecx/OHandshake/releases/tag/v1.0):
+[v2.0.0 release](https://github.com/owlsecx/OHandshake/releases/tag/v2.0.0):
 
 ```bash
 chmod +x OHandshake
@@ -96,6 +102,17 @@ OHandshake --input capture.pcap --format sarif --output hs.sarif
 
 # synthetic walkthrough, no capture needed
 OHandshake --demo
+
+# export hashcat -m 22000 lines for every usable handshake
+OHandshake --input capture.pcap --export-22000 handshakes.22000
+# then audit offline against your own wordlist:
+#   hashcat -m 22000 handshakes.22000 wordlist.txt
+
+# analyse every capture in a directory into one posture table
+OHandshake --batch ./captures
+
+# CI gate: exit non-zero if any finding is HIGH or worse
+OHandshake --input capture.pcap --fail-on high
 ```
 
 Run `OHandshake` with no flags for the interactive menu. `--help` lists every flag.
